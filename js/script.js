@@ -1,152 +1,126 @@
-const users = [
+const USERS = [
   { username: 'operator1', password: '123' },
   { username: 'admin', password: '123' }
 ];
-let requests = [];
-try {
-  const storedRequests = localStorage.getItem('emergencyRequests');
-  if (storedRequests) {
-    requests = JSON.parse(storedRequests);
-  }
-} catch (error) {
-  console.error('Ошибка чтения из localStorage:', error);
-  requests = [];
-}
-function checkAuth() {
-  const currentUser = localStorage.getItem('currentUser');
-  const isLoginPage = window.location.pathname.includes('index.html');
-  if (!currentUser && !isLoginPage) {
+
+let requests = JSON.parse(localStorage.getItem('emergencyRequests')) || [];
+const checkAuth = () => {
+  const user = localStorage.getItem('currentUser');
+  if (!user && !window.location.pathname.includes('index.html')) {
     window.location.href = 'index.html';
     return false;
-  } else if (currentUser) {
-    const userElement = document.getElementById('currentUser');
-    if (userElement) {
-      userElement.textContent = currentUser;
-    }
-    return true;
   }
-  return false;
-}
-document.addEventListener('DOMContentLoaded', function() {
-  const isAuthenticated = checkAuth();
-  const loginForm = document.getElementById('loginForm');
-  if (loginForm) {
-    loginForm.addEventListener('submit', function(e) {
-      e.preventDefault();
-      const username = document.getElementById('username')?.value?.trim() || '';
-      const password = document.getElementById('password')?.value?.trim() || '';
-      const errorElement = document.getElementById('loginError');
-      if (!username || !password) {
-        errorElement.textContent = 'Заполните все поля';
-        return;
-      }
-      const user = users.find(u => u.username === username && u.password === password);
-      if (user) {
-        localStorage.setItem('currentUser', username);
-        window.location.href = 'dashboard.html';
-      } else {
-        errorElement.textContent = 'Неверный логин или пароль';
-      }
+  document.getElementById('currentUser')?.textContent = user;
+  return !!user;
+};
+const logout = () => {
+  localStorage.removeItem('currentUser');
+  window.location.href = 'index.html';
+};
+const setupLogin = () => {
+  const form = document.getElementById('loginForm');
+  form?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const username = document.getElementById('username')?.value?.trim();
+    const password = document.getElementById('password')?.value?.trim();
+    const error = document.getElementById('loginError');
+    if (!username || !password) {
+      error.textContent = 'Заполните все поля';
+      return;
+    }
+    const user = USERS.find(u => u.username === username && u.password === password);
+    if (user) {
+      localStorage.setItem('currentUser', username);
+      window.location.href = 'dashboard.html';
+    } else {
+      error.textContent = 'Неверный логин или пароль';
+    }
+  });
+};
+const setupRequest = () => {
+  const form = document.getElementById('requestForm');
+  form?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('submitBtn');
+    const msg = document.getElementById('requestMessage');
+    btn.disabled = true;
+    btn.textContent = 'Сохраняется...';
+    msg.textContent = '';
+    msg.className = 'message';
+    const fullName = document.getElementById('fullName')?.value?.trim();
+    const address = document.getElementById('address')?.value?.trim();
+    const phone = document.getElementById('phone')?.value?.trim();
+    const status = document.getElementById('status')?.value;
+    const dateTime = document.getElementById('dateTime')?.value;
+
+    if (!fullName || !address || !phone || !dateTime) {
+      msg.textContent = 'Заполните все поля';
+      msg.className = 'message error';
+      btn.disabled = false;
+      btn.textContent = 'Сохранить заявку';
+      return;
+    }
+    requests.push({
+      id: Date.now(),
+      fullName,
+      address,
+      phone,
+      status,
+      dateTime,
+      createdAt: new Date().toISOString()
     });
-  }
-  const requestForm = document.getElementById('requestForm');
-  if (requestForm) {
-    requestForm.addEventListener('submit', function(e) {
-      e.preventDefault();
-      const submitBtn = document.getElementById('submitBtn');
-      const messageDiv = document.getElementById('requestMessage');
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Сохраняется...';
-      messageDiv.textContent = '';
-      messageDiv.className = 'message';
-      const fullName = document.getElementById('fullName')?.value?.trim() || '';
-      const address = document.getElementById('address')?.value?.trim() || '';
-      const phone = document.getElementById('phone')?.value?.trim() || '';
-      const status = document.getElementById('status')?.value || '';
-      const dateTime = document.getElementById('dateTime')?.value || '';
-      if (!fullName || !address || !phone || !dateTime) {
-        messageDiv.textContent = 'Заполните все поля';
-        messageDiv.className = 'message error';
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Сохранить заявку';
-        return;
-      }
-      const newRequest = {
-        id: Date.now(),
-        fullName: fullName,
-        address: address,
-        phone: phone,
-        status: status,
-        dateTime: dateTime,
-        createdAt: new Date().toISOString()
-      };
-      requests.push(newRequest);
-      try {
-        localStorage.setItem('emergencyRequests', JSON.stringify(requests));
-        messageDiv.textContent = 'Заявка успешно сохранена!';
-        messageDiv.className = 'message success';
-        requestForm.reset();
-        setTimeout(() => {
-          window.location.href = 'dashboard.html';
-        }, 2000);
-      } catch (error) {
-        console.error('Ошибка сохранения в localStorage:', error);
-        messageDiv.textContent = 'Ошибка сохранения заявки. Проверьте свободное место в хранилище.';
-        messageDiv.className = 'message error';
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Сохранить заявку';
-      }
-    });
-  }
-  if (window.location.pathname.includes('dashboard.html')) {
-    loadRequests();
-    const searchBtn = document.getElementById('searchBtn');
-    const searchInput = document.getElementById('searchInput');
-    if (searchBtn) {
-      searchBtn.addEventListener('click', function() {
-        const searchTerm = searchInput?.value?.toLowerCase() || '';
-        loadRequests(searchTerm);
-      });
+    try {
+      localStorage.setItem('emergencyRequests', JSON.stringify(requests));
+      msg.textContent = 'Заявка успешно сохранена!';
+      msg.className = 'message success';
+      form.reset();
+      setTimeout(() => window.location.href = 'dashboard.html', 2000);
+    } catch {
+      msg.textContent = 'Ошибка сохранения заявки. Проверьте свободное место в хранилище.';
+      msg.className = 'message error';
+      btn.disabled = false;
+      btn.textContent = 'Сохранить заявку';
     }
-    if (searchInput) {
-      searchInput.addEventListener('keypress', function(e) {
-        if (e.key === 'Enter') {
-          const searchTerm = searchInput.value.toLowerCase();
-          loadRequests(searchTerm);
-        }
-      });
-    }
-  }
-});
-function loadRequests(searchTerm = '') {
-  const requestsList = document.getElementById('requestsList');
-  if (!requestsList) return;
-  requestsList.innerHTML = '';
-  const filteredRequests = requests.filter(req =>
-    !searchTerm || req.fullName.toLowerCase().includes(searchTerm)
-  );
-  if (filteredRequests.length === 0) {
-    requestsList.innerHTML = '<p>Заявок не найдено</p>';
+  });
+};
+const renderRequests = (search = '') => {
+  const list = document.getElementById('requestsList');
+  if (!list) return;
+  list.innerHTML = '';
+  const filtered = requests.filter(r => !search || r.fullName.toLowerCase().includes(search.toLowerCase()));
+  if (filtered.length === 0) {
+    list.innerHTML = '<p>Заявок не найдено</p>';
     return;
   }
-  filteredRequests.forEach(req => {
+  filtered.forEach(r => {
     const card = document.createElement('div');
     card.className = 'request-card';
     card.innerHTML = `
       <div class="request-info">
-        <strong>${req.fullName}</strong><br>
-        <small>${req.address}</small><br>
-        Телефон: ${req.phone}<br>
-        Дата: ${new Date(req.dateTime).toLocaleString()}
+        <strong>${r.fullName}</strong><br>
+        <small>${r.address}</small><br>
+        Телефон: ${r.phone}<br>
+        Дата: ${new Date(r.dateTime).toLocaleString()}
       </div>
-      <span class="request-status ${req.status === 'выполнена' ? 'status-completed' : 'status-pending'}">
-        ${req.status}
+      <span class="request-status ${r.status === 'выполнена' ? 'status-completed' : 'status-pending'}">
+        ${r.status}
       </span>
     `;
-    requestsList.appendChild(card);
+    list.appendChild(card);
   });
-}
-function logout() {
-  localStorage.removeItem('currentUser');
-  window.location.href = 'index.html';
-}
+};
+const setupSearch = () => {
+  const btn = document.getElementById('searchBtn');
+  const input = document.getElementById('searchInput');
+  btn?.addEventListener('click', () => renderRequests(input?.value?.toLowerCase()));
+  input?.addEventListener('keypress', e => e.key === 'Enter' && renderRequests(input.value.toLowerCase()));
+};
+document.addEventListener('DOMContentLoaded', () => {
+  checkAuth();
+  if (window.location.pathname.includes('index.html')) setupLogin();
+  else if (window.location.pathname.includes('dashboard.html')) {
+    renderRequests();
+    setupSearch();
+    setupRequest();
+  }
+});
